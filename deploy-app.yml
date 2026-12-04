@@ -3,12 +3,13 @@
 # Job Template AAP :
 #   - Credential : Microsoft Azure Resource Manager (pour retrouver l'IP de la VM)
 #   - Questionnaire : vm_admin_password (type Mot de passe, le même qu'à la création)
-#   - Élévation des privilèges : cochée
+#   - Élévation des privilèges : NON cochée (le play sur la VM a déjà become: true)
 
 - name: Retrouver la VM sur Azure
   hosts: localhost
   connection: local
   gather_facts: false
+  become: false   # pas de sudo dans l'Execution Environment
 
   vars:
     resource_group: youssef-vm_group
