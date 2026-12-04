@@ -1,0 +1,8 @@
+---
+galaxy_info:
+  role_name: docker_deploy
+  author: YoussefAG1337
+  description: Installe Docker sur une machine Ubuntu et déploie un conteneur
+  license: MIT
+  min_ansible_version: "2.15"
+dependencies: []

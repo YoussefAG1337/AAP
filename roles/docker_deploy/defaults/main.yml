@@ -1,0 +1,8 @@
+---
+# Variables par défaut du rôle docker_deploy (surchargeables dans le Job Template)
+docker_image: nginx:latest
+container_name: app
+container_port: 80   # port exposé par l'application dans le conteneur
+app_port: 80         # port publié sur la VM
+container_env: {}    # variables d'environnement du conteneur
+app_healthcheck: true

@@ -1,0 +1,19 @@
+---
+# Credentials du Job Template :
+#   - Microsoft Azure Resource Manager (play 1)
+#   - Machine : azureuser + clé privée SSH (play 2)
+# Extra var obligatoire : vm_ssh_public_key
+
+- name: Provisionner la VM sur Azure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  roles:
+    - azure_vm
+
+- name: Déployer l'image Docker sur la VM
+  hosts: azure_vms
+  become: true
+  gather_facts: false
+  roles:
+    - docker_deploy

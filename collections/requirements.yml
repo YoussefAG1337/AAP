@@ -1,2 +1,5 @@
+---
+# AAP installe automatiquement ces collections lors de la synchronisation du projet.
 collections:
   - name: azure.azcollection
+  - name: community.docker

@@ -1,0 +1,8 @@
+---
+galaxy_info:
+  role_name: azure_vm
+  author: YoussefAG1337
+  description: Provisionne une VM Ubuntu sur Azure (RG, VNet, NSG, IP publique, NIC, VM)
+  license: MIT
+  min_ansible_version: "2.15"
+dependencies: []
