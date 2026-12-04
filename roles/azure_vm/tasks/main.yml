@@ -1,10 +1,19 @@
 ---
-- name: Vérifier que la clé publique SSH est fournie
+- name: Vérifier que le mot de passe admin est fourni et conforme aux règles Azure
   ansible.builtin.assert:
     that:
-      - vm_ssh_public_key is defined
-      - vm_ssh_public_key | length > 0
-    fail_msg: "Définissez la variable vm_ssh_public_key (contenu de votre clé publique SSH)"
+      - vm_admin_password is defined
+      - vm_admin_password | length >= 12
+      - vm_admin_password | length <= 123
+      - ((vm_admin_password is search('[a-z]')) | int
+         + (vm_admin_password is search('[A-Z]')) | int
+         + (vm_admin_password is search('[0-9]')) | int
+         + (vm_admin_password is search('[^a-zA-Z0-9]')) | int) >= 3
+    fail_msg: >-
+      Définissez vm_admin_password (12 caractères minimum, avec au moins 3 types parmi :
+      minuscule, majuscule, chiffre, caractère spécial)
+    quiet: true
+  no_log: true
 
 - name: Créer le Resource Group
   azure.azcollection.azure_rm_resourcegroup:
@@ -69,10 +78,8 @@
     name: "{{ azure_vm_name }}"
     vm_size: "{{ azure_vm_size }}"
     admin_username: "{{ azure_admin_username }}"
-    ssh_password_enabled: false
-    ssh_public_keys:
-      - path: "/home/{{ azure_admin_username }}/.ssh/authorized_keys"
-        key_data: "{{ vm_ssh_public_key }}"
+    admin_password: "{{ vm_admin_password }}"
+    ssh_password_enabled: true
     network_interfaces:
       - "{{ azure_nic_name }}"
     managed_disk_type: "{{ azure_os_disk_type }}"
@@ -83,6 +90,7 @@
         secure_boot_enabled: "{{ azure_secure_boot }}"
         v_tpm_enabled: "{{ azure_vtpm }}"
     tags: "{{ azure_tags }}"
+  no_log: true
 
 - name: Récupérer l'adresse IP publique
   azure.azcollection.azure_rm_publicipaddress_info:
@@ -100,8 +108,11 @@
     groups: "{{ azure_inventory_group }}"
     ansible_host: "{{ azure_vm_public_ip }}"
     ansible_user: "{{ azure_admin_username }}"
-    ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+    ansible_password: "{{ vm_admin_password }}"
+    ansible_become_password: "{{ vm_admin_password }}"
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PubkeyAuthentication=no"
     app_port: "{{ app_port }}"
+  no_log: true
 
 - name: Attendre que le port SSH soit ouvert
   ansible.builtin.wait_for:

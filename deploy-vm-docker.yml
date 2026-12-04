@@ -1,8 +1,8 @@
 ---
 # Credentials du Job Template :
 #   - Microsoft Azure Resource Manager (play 1)
-#   - Machine : azureuser + clé privée SSH (play 2)
-# Extra var obligatoire : vm_ssh_public_key
+# Authentification SSH par mot de passe : pas de credential Machine nécessaire
+# Variable obligatoire : vm_admin_password (Survey AAP de type Password)
 
 - name: Provisionner la VM sur Azure
   hosts: localhost
