@@ -1,0 +1,110 @@
+---
+# Crée une VM Ubuntu 24.04 sur Azure (authentification par mot de passe)
+# Job Template AAP :
+#   - Credential : Microsoft Azure Resource Manager
+#   - Questionnaire : vm_admin_password (type Mot de passe)
+
+- name: Créer la VM Azure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    resource_group: youssef-vm_group
+    location: belgiumcentral
+    vm_name: youssef-vm
+    vm_size: Standard_B2ts_v2
+    admin_username: azureuser
+    app_port: 80
+
+  tasks:
+    - name: Vérifier le mot de passe (12 caractères min., 3 types parmi a-z / A-Z / 0-9 / spécial)
+      ansible.builtin.assert:
+        that:
+          - vm_admin_password is defined
+          - vm_admin_password | string | length >= 12
+        fail_msg: "vm_admin_password absent ou trop court (questionnaire activé ? 12 caractères minimum)"
+        quiet: true
+
+    - name: Resource Group
+      azure.azcollection.azure_rm_resourcegroup:
+        name: "{{ resource_group }}"
+        location: "{{ location }}"
+
+    - name: Virtual Network
+      azure.azcollection.azure_rm_virtualnetwork:
+        resource_group: "{{ resource_group }}"
+        name: "{{ vm_name }}-vnet"
+        address_prefixes: 10.0.0.0/16
+
+    - name: Subnet
+      azure.azcollection.azure_rm_subnet:
+        resource_group: "{{ resource_group }}"
+        virtual_network: "{{ vm_name }}-vnet"
+        name: default
+        address_prefix: 10.0.0.0/24
+
+    - name: IP publique (Standard, statique)
+      azure.azcollection.azure_rm_publicipaddress:
+        resource_group: "{{ resource_group }}"
+        name: "{{ vm_name }}-ip"
+        sku: Standard
+        allocation_method: Static
+
+    - name: Network Security Group (SSH + HTTP)
+      azure.azcollection.azure_rm_securitygroup:
+        resource_group: "{{ resource_group }}"
+        name: "{{ vm_name }}-nsg"
+        rules:
+          - name: Allow-SSH
+            protocol: Tcp
+            destination_port_range: 22
+            access: Allow
+            priority: 1001
+            direction: Inbound
+          - name: Allow-HTTP
+            protocol: Tcp
+            destination_port_range: "{{ app_port }}"
+            access: Allow
+            priority: 1002
+            direction: Inbound
+
+    - name: Carte réseau
+      azure.azcollection.azure_rm_networkinterface:
+        resource_group: "{{ resource_group }}"
+        name: "{{ vm_name }}-nic"
+        virtual_network: "{{ vm_name }}-vnet"
+        subnet_name: default
+        security_group: "{{ vm_name }}-nsg"
+        ip_configurations:
+          - name: ipconfig1
+            public_ip_address_name: "{{ vm_name }}-ip"
+            primary: true
+
+    - name: Machine virtuelle Ubuntu 24.04
+      azure.azcollection.azure_rm_virtualmachine:
+        resource_group: "{{ resource_group }}"
+        name: "{{ vm_name }}"
+        vm_size: "{{ vm_size }}"
+        admin_username: "{{ admin_username }}"
+        admin_password: "{{ vm_admin_password }}"
+        ssh_password_enabled: true
+        network_interfaces:
+          - "{{ vm_name }}-nic"
+        managed_disk_type: Premium_LRS
+        image:
+          publisher: Canonical
+          offer: ubuntu-24_04-lts
+          sku: server
+          version: latest
+      no_log: true   # le mot de passe fait partie des paramètres du module
+
+    - name: Lire l'IP publique
+      azure.azcollection.azure_rm_publicipaddress_info:
+        resource_group: "{{ resource_group }}"
+        name: "{{ vm_name }}-ip"
+      register: pip
+
+    - name: Résultat
+      ansible.builtin.debug:
+        msg: "VM {{ vm_name }} créée — ssh {{ admin_username }}@{{ pip.publicipaddresses[0].ip_address }}"

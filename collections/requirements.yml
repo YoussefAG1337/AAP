@@ -1,5 +1,0 @@
----
-# AAP installe automatiquement ces collections lors de la synchronisation du projet.
-# (community.docker n'est plus nécessaire : le rôle docker_deploy utilise la CLI docker)
-collections:
-  - name: azure.azcollection

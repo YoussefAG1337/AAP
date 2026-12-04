@@ -1,0 +1,99 @@
+---
+# Déploie l'image Docker cladev28/portfolio sur la VM créée par create-vm.yml
+# Job Template AAP :
+#   - Credential : Microsoft Azure Resource Manager (pour retrouver l'IP de la VM)
+#   - Questionnaire : vm_admin_password (type Mot de passe, le même qu'à la création)
+#   - Élévation des privilèges : cochée
+
+- name: Retrouver la VM sur Azure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    resource_group: youssef-vm_group
+    vm_name: youssef-vm
+    admin_username: azureuser
+
+  tasks:
+    - name: Lire l'IP publique de la VM
+      azure.azcollection.azure_rm_publicipaddress_info:
+        resource_group: "{{ resource_group }}"
+        name: "{{ vm_name }}-ip"
+      register: pip
+
+    - name: Ajouter la VM à l'inventaire
+      ansible.builtin.add_host:
+        name: "{{ vm_name }}"
+        groups: vm
+        ansible_host: "{{ pip.publicipaddresses[0].ip_address }}"
+        ansible_user: "{{ admin_username }}"
+        ansible_password: "{{ vm_admin_password }}"
+        ansible_become_password: "{{ vm_admin_password }}"
+        ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PubkeyAuthentication=no"
+      no_log: true
+
+- name: Déployer l'application Docker
+  hosts: vm
+  become: true
+  gather_facts: false
+
+  vars:
+    docker_image: cladev28/portfolio:latest
+    container_name: portfolio
+    app_port: 80         # port ouvert sur la VM
+    container_port: 80   # port nginx dans l'image
+
+  tasks:
+    - name: Attendre que la VM réponde en SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: Attendre la fin de cloud-init (évite les verrous apt)
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+      failed_when: false
+
+    - name: Installer Docker
+      ansible.builtin.apt:
+        name: docker.io
+        state: present
+        update_cache: true
+
+    - name: Démarrer Docker
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: docker pull {{ docker_image }}
+      ansible.builtin.command:
+        argv: [docker, pull, "{{ docker_image }}"]
+      register: pull
+      changed_when: "'Downloaded newer image' in pull.stdout"
+
+    - name: Supprimer l'ancien conteneur
+      ansible.builtin.command:
+        argv: [docker, rm, -f, "{{ container_name }}"]
+      register: rm
+      changed_when: rm.rc == 0
+      failed_when: false
+
+    - name: Lancer le conteneur
+      ansible.builtin.command:
+        argv: [docker, run, -d, --name, "{{ container_name }}", --restart, always,
+               -p, "{{ app_port }}:{{ container_port }}", "{{ docker_image }}"]
+
+    - name: Vérifier que le site répond
+      ansible.builtin.uri:
+        url: "http://{{ ansible_host }}:{{ app_port }}"
+      delegate_to: localhost
+      become: false
+      register: site
+      retries: 10
+      delay: 6
+      until: site.status == 200
+
+    - name: Résultat
+      ansible.builtin.debug:
+        msg: "Portfolio disponible sur http://{{ ansible_host }}:{{ app_port }}"

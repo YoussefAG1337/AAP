@@ -1,7 +1,0 @@
----
-# Appelé avec : include_role / tasks_from: destroy
-- name: Supprimer le Resource Group et toutes ses ressources
-  azure.azcollection.azure_rm_resourcegroup:
-    name: "{{ azure_resource_group }}"
-    state: absent
-    force_delete_nonempty: true
