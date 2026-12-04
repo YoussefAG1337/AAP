@@ -23,6 +23,6 @@ Autres variables : voir `roles/azure_vm/defaults/main.yml` et `roles/docker_depl
 ## Collections
 
 Installées automatiquement par AAP depuis `collections/requirements.yml` :
-`azure.azcollection`, `community.docker`.
+`azure.azcollection` (déjà incluse dans l'EE Red Hat). Docker est piloté via la CLI `docker`, sans collection.
 
 > Toujours lancer `destroy-azure-lab.yml` après les tests pour éviter les frais.
