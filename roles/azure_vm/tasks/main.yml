@@ -1,19 +1,37 @@
 ---
-- name: Vérifier que le mot de passe admin est fourni et conforme aux règles Azure
+# Les assertions n'affichent que la condition en échec, jamais la valeur du mot de passe.
+- name: Vérifier que le mot de passe admin est fourni
   ansible.builtin.assert:
     that:
       - vm_admin_password is defined
-      - vm_admin_password | length >= 12
-      - vm_admin_password | length <= 123
-      - ((vm_admin_password is search('[a-z]')) | int
-         + (vm_admin_password is search('[A-Z]')) | int
-         + (vm_admin_password is search('[0-9]')) | int
-         + (vm_admin_password is search('[^a-zA-Z0-9]')) | int) >= 3
+      - vm_admin_password | string | length > 0
     fail_msg: >-
-      Définissez vm_admin_password (12 caractères minimum, avec au moins 3 types parmi :
-      minuscule, majuscule, chiffre, caractère spécial)
+      vm_admin_password est vide ou absent. Vérifiez que le Survey est activé (interrupteur On)
+      et que le nom de variable est exactement vm_admin_password.
     quiet: true
-  no_log: true
+
+- name: Vérifier la longueur du mot de passe (12 à 123 caractères)
+  ansible.builtin.assert:
+    that:
+      - vm_admin_password | string | length >= 12
+      - vm_admin_password | string | length <= 123
+    fail_msg: "Le mot de passe fait {{ vm_admin_password | string | length }} caractères : Azure exige entre 12 et 123."
+    quiet: true
+
+- name: Vérifier la complexité du mot de passe (3 types de caractères sur 4)
+  ansible.builtin.assert:
+    that:
+      - azure_pwd_classes | int >= 3
+    fail_msg: >-
+      Le mot de passe ne contient que {{ azure_pwd_classes }} type(s) de caractères sur 4
+      (minuscule, majuscule, chiffre, spécial) : Azure en exige au moins 3.
+    quiet: true
+  vars:
+    azure_pwd_classes: >-
+      {{ [vm_admin_password is search('[a-z]'),
+          vm_admin_password is search('[A-Z]'),
+          vm_admin_password is search('[0-9]'),
+          vm_admin_password is search('[^a-zA-Z0-9]')] | select | list | length }}
 
 - name: Créer le Resource Group
   azure.azcollection.azure_rm_resourcegroup:
