@@ -1,0 +1,19 @@
+---
+# Supprime la VM et tout le lab (Resource Group complet)
+# Job Template AAP : credential Microsoft Azure Resource Manager
+
+- name: Supprimer le lab Azure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+
+  vars:
+    resource_group: youssef-vm_group
+
+  tasks:
+    - name: Supprimer le Resource Group et toutes ses ressources
+      azure.azcollection.azure_rm_resourcegroup:
+        name: "{{ resource_group }}"
+        state: absent
+        force_delete_nonempty: true
