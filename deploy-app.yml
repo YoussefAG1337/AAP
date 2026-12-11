@@ -1,7 +1,8 @@
 ---
 # Déploie l'image Docker cladev28/portfolio sur la VM créée par create-vm.yml
 # Job Template AAP :
-#   - Credential : Microsoft Azure Resource Manager (pour retrouver l'IP de la VM)
+#   - Extra var vm_ip : IP publique de la VM (alors aucune credential Azure n'est nécessaire)
+#     Sinon : credential Microsoft Azure Resource Manager pour retrouver l'IP automatiquement
 #   - Questionnaire : vm_admin_password (type Mot de passe, le même qu'à la création)
 #   - Élévation des privilèges : NON cochée (le play sur la VM a déjà become: true)
 
@@ -17,17 +18,18 @@
     admin_username: azureuser
 
   tasks:
-    - name: Lire l'IP publique de la VM
+    - name: Lire l'IP publique de la VM sur Azure (seulement si vm_ip n'est pas fourni)
       azure.azcollection.azure_rm_publicipaddress_info:
         resource_group: "{{ resource_group }}"
         name: "{{ vm_name }}-ip"
       register: pip
+      when: vm_ip is not defined
 
     - name: Ajouter la VM à l'inventaire
       ansible.builtin.add_host:
         name: "{{ vm_name }}"
         groups: vm
-        ansible_host: "{{ pip.publicipaddresses[0].ip_address }}"
+        ansible_host: "{{ vm_ip | default(pip.publicipaddresses[0].ip_address) }}"
         ansible_user: "{{ admin_username }}"
         ansible_password: "{{ vm_admin_password }}"
         ansible_become_password: "{{ vm_admin_password }}"
