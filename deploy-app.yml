@@ -1,20 +1,47 @@
 ---
-# Déploie l'image Docker cladev28/portfolio sur les VM de l'inventaire dynamique Azure
+# Déploie l'image Docker cladev28/portfolio sur la VM créée par create-vm.yml
 # Job Template AAP :
-#   - Inventaire : Azure-Dynamic (source inventory/azure_rm.yml, rafraîchie avant ce job)
-#   - Variable vm_admin_password (questionnaire du workflow)
-#   - Pas de credential Azure nécessaire, pas d'élévation de privilèges cochée
+#   - Extra var vm_ip : IP publique de la VM (alors aucune credential Azure n'est nécessaire)
+#     Sinon : credential Microsoft Azure Resource Manager pour retrouver l'IP automatiquement
+#   - Questionnaire : vm_admin_password (type Mot de passe, le même qu'à la création)
+#   - Élévation des privilèges : NON cochée (le play sur la VM a déjà become: true)
+
+- name: Retrouver la VM sur Azure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false   # pas de sudo dans l'Execution Environment
+
+  vars:
+    resource_group: youssef-vm_group
+    vm_name: youssef-vm
+    admin_username: azureuser
+
+  tasks:
+    - name: Lire l'IP publique de la VM sur Azure (seulement si vm_ip n'est pas fourni)
+      azure.azcollection.azure_rm_publicipaddress_info:
+        resource_group: "{{ resource_group }}"
+        name: "{{ vm_name }}-ip"
+      register: pip
+      when: vm_ip is not defined
+
+    - name: Ajouter la VM à l'inventaire
+      ansible.builtin.add_host:
+        name: "{{ vm_name }}"
+        groups: vm
+        ansible_host: "{{ vm_ip | default(pip.publicipaddresses[0].ip_address) }}"
+        ansible_user: "{{ admin_username }}"
+        ansible_password: "{{ vm_admin_password }}"
+        ansible_become_password: "{{ vm_admin_password }}"
+        ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PubkeyAuthentication=no"
+      no_log: true
 
 - name: Déployer l'application Docker
-  hosts: azure_vms
+  hosts: vm
   become: true
   gather_facts: false
 
   vars:
-    ansible_user: azureuser
-    ansible_password: "{{ vm_admin_password }}"
-    ansible_become_password: "{{ vm_admin_password }}"
-    ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o PubkeyAuthentication=no"
     docker_image: cladev28/portfolio:latest
     container_name: portfolio
     app_port: 80         # port ouvert sur la VM

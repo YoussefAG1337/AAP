@@ -1,9 +1,13 @@
 ---
+# Crée une VM Ubuntu 24.04 sur Azure (authentification par mot de passe)
+# Job Template AAP :
+#   - Credential : Microsoft Azure Resource Manager
+#   - Questionnaire : vm_admin_password (type Mot de passe)
+
 - name: Créer la VM Azure
   hosts: localhost
   connection: local
   gather_facts: false
-  become: false
 
   vars:
     resource_group: youssef-vm_group
